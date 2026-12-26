@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>銀座40分散歩チャレンジ｜散歩師。</title>
+<style>
+  body{margin:0;font-family:sans-serif;background:#101820;color:#f5f0e6;text-align:center}
+  h1{font-size:20px;margin:14px 0 4px}
+  p{margin:4px 12px;font-size:14px;color:#cfd8dc}
+  #hud{font-size:16px;margin:8px}
+  canvas{background:#1d2b36;border:2px solid #f5f0e6;border-radius:8px;touch-action:none;max-width:94vw}
+  button{font-size:16px;padding:10px 22px;margin:10px;border-radius:8px;border:none;background:#ffb74d;color:#212121}
+</style>
+</head>
+<body>
+<h1>銀座40分散歩チャレンジ</h1>
+<p>制限時間40秒。散歩Mapの6スポットを全部集めようッ！<br>銀座の通行人が雪崩のように降ってくる。当たったらゲームオーバー。<br>スマホはタップした方向へ、PCは矢印キーで移動。</p>
+<div id="hud">残り 40 秒 ／ 集めたスポット 0 / 6</div>
+<canvas id="c" width="360" height="480"></canvas>
+<br><button id="start">散歩スタート</button>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),hud=document.getElementById('hud');
+const spots=[['町中華','#ef5350'],['ホームレス','#ab47bc'],['アップルストア','#eceff1'],['鶏肉解体所','#ffca28'],['時計','#42a5f5'],['高層ビル','#66bb6a']];
+let player,items,obstacles=[],keys={},target=null,timeLeft,playing=false,timer,frame=0;
+function reset(){
+  player={x:180,y:430,r:14};
+  obstacles=[];frame=0;
+  items=spots.map((s,i)=>({name:s[0],color:s[1],x:40+Math.random()*280,y:40+i*65+Math.random()*30,r:16,got:false}));
+  timeLeft=40;target=null;draw();
+  hud.textContent='残り 40 秒 ／ 集めたスポット 0 / 6';
+}
+function draw(){
+  ctx.clearRect(0,0,360,480);
+  ctx.strokeStyle='rgba(255,255,255,.15)';
+  for(let y=60;y<480;y+=60){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(360,y);ctx.stroke();}
+  items.forEach(it=>{
+    if(it.got)return;
+    ctx.fillStyle=it.color;ctx.beginPath();ctx.arc(it.x,it.y,it.r,0,7);ctx.fill();
+    ctx.fillStyle='#101820';ctx.font='bold 10px sans-serif';ctx.textAlign='center';
+    ctx.fillText(it.name,it.x,it.y+3);
+  });
+  obstacles.forEach(o=>{
+    ctx.fillStyle='#90a4ae';ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,7);ctx.fill();
+    ctx.fillStyle='#263238';ctx.font='bold 10px sans-serif';ctx.textAlign='center';
+    ctx.fillText('人',o.x,o.y+3);
+  });
+  ctx.fillStyle='#ffb74d';ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,7);ctx.fill();
+  ctx.fillStyle='#101820';ctx.font='bold 11px sans-serif';ctx.textAlign='center';
+  ctx.fillText('散歩師。',player.x,player.y+4);
+}
+function step(){
+  if(!playing)return;
+  let dx=0,dy=0;
+  if(keys.ArrowLeft)dx-=3; if(keys.ArrowRight)dx+=3;
+  if(keys.ArrowUp)dy-=3; if(keys.ArrowDown)dy+=3;
+  if(target){const vx=target.x-player.x,vy=target.y-player.y,d=Math.hypot(vx,vy);
+    if(d>4){dx=vx/d*3.4;dy=vy/d*3.4;}}
+  player.x=Math.max(14,Math.min(346,player.x+dx));
+  player.y=Math.max(14,Math.min(466,player.y+dy));
+  items.forEach(it=>{
+    if(!it.got&&Math.hypot(it.x-player.x,it.y-player.y)<30)it.got=true;
+  });
+  frame++;
+  const interval=Math.max(14,42-frame/90);
+  if(frame%Math.round(interval)===0){
+    for(let i=0;i<5;i++){
+      obstacles.push({x:16+Math.random()*328,y:-16-Math.random()*40,r:11+Math.random()*9,vy:2.2+Math.random()*1.8+frame/1800,vx:(Math.random()-0.5)*1.2});
+    }
+  }
+  obstacles.forEach(o=>{o.y+=o.vy;o.x+=o.vx;});
+  obstacles=obstacles.filter(o=>o.y<500);
+  if(obstacles.some(o=>Math.hypot(o.x-player.x,o.y-player.y)<o.r+player.r-4)){
+    draw();
+    end('通行人にぶつかってゲームオーバー。集めたのは'+items.filter(i=>i.got).length+'スポット。明日また歩こう。');
+    return;
+  }
+  const got=items.filter(i=>i.got).length;
+  hud.textContent='残り '+timeLeft+' 秒 ／ 集めたスポット '+got+' / 6';
+  draw();
+  if(got===6){end('6スポット制覇ッ！残り'+timeLeft+'秒。今日も銀座を歩き切ったね。');return;}
+  requestAnimationFrame(step);
+}
+function end(msg){
+  playing=false;clearInterval(timer);
+  hud.textContent=msg;
+  document.getElementById('start').textContent='もう一度歩く';
+}
+document.getElementById('start').onclick=()=>{
+  reset();playing=true;
+  document.getElementById('start').textContent='散歩中…';
+  clearInterval(timer);
+  timer=setInterval(()=>{timeLeft--;if(timeLeft<=0)end('時間切れ。集めたのは'+items.filter(i=>i.got).length+'スポット。明日また歩こう。');},1000);
+  step();
+};
+addEventListener('keydown',e=>keys[e.key]=true);
+addEventListener('keyup',e=>keys[e.key]=false);
+function setTarget(e){
+  const r=cv.getBoundingClientRect();
+  const t=e.touches?e.touches[0]:e;
+  target={x:(t.clientX-r.left)*360/r.width,y:(t.clientY-r.top)*480/r.height};
+}
+cv.addEventListener('pointerdown',setTarget);
+cv.addEventListener('pointermove',e=>{if(e.buttons)setTarget(e);});
+reset();
+</script>
+</body>
+</html>
